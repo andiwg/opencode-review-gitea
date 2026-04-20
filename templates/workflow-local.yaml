@@ -1,0 +1,62 @@
+# OpenCode Review - Local Docker Image Workflow Template
+#
+# This workflow uses a locally built Docker image.
+# No additional files required - just this workflow file!
+#
+# Usage:
+#   1. Build: docker build -t opencode-review:latest .
+#   2. Save this file as .gitea/workflows/opencode-review-local.yaml
+#   3. Add secrets: OPENCODE_GIT_TOKEN, CUSTOM_OPENAI_URL, OPENAI_API_KEY (optional)
+
+name: OpenCode Review (Local)
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  opencode-review:
+    # Trigger on /oc or /opencode command, or on new/updated PR
+    if: |
+      github.event_name == 'pull_request' ||
+      contains(github.event.comment.body, '/oc') ||
+      contains(github.event.comment.body, '/opencode')
+    runs-on: ubuntu-latest
+    # Use locally built Docker image
+    container:
+      image: opencode-review:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run code review
+        env:
+          # Gitea/Forgejo configuration
+          GITEA_TOKEN: ${{ secrets.OPENCODE_GIT_TOKEN }}
+          GITEA_SERVER_URL: ${{ gitea.server_url }}
+
+          # Model configuration (provider/model-id format)
+          MODEL: custom/local-model
+
+          # Local LLM configuration (uncomment and set for local models)
+          CUSTOM_OPENAI_URL: ${{ secrets.CUSTOM_OPENAI_URL }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
+          # Review configuration
+          REVIEW_LANGUAGE: auto
+          # REVIEW_STYLE: balanced
+          # FILE_PATTERNS: ""
+
+          # PR context
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          /entrypoint.sh review

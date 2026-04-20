@@ -20,6 +20,19 @@ An AI-powered **automatic code review tool for Gitea/Forgejo PRs**, built on the
 - 🛡️ **Isolated Configuration** - Uses `.opencode-review/` directory, won't conflict with your existing `.opencode/` setup
 - 🖥️ **Local LLM Support** - Works with OpenAI-compatible APIs (Ollama, LM Studio, local models)
 
+## Local First Branch
+This branch contains a workflow for building and using a **locally built Docker image** instead of pulling from ghcr.io. This is useful when you want full control over the image or need to customize it like having OpenAI compatible models enabled.
+
+### Building the Local Image
+
+```bash
+docker build -t opencode-review:latest .
+```
+
+### Using the Local Image
+
+Replace `ghcr.io/ccsert/opencode-review:latest` with `opencode-review:latest` in your workflow file, see workflow_local.yaml which needs to be copied into the workflow of the git repository.
+
 ## 📦 Installation
 
 ### Interactive Installation (Recommended)
@@ -258,7 +271,8 @@ export default tool({
 ├── install.sh                      # Installation script
 ├── templates/
 │   ├── workflow-docker.yaml        # Docker workflow template
-│   └── workflow-source.yaml        # Source workflow template
+│   ├── workflow-source.yaml        # Source workflow template
+│   └── workflow-local.yaml         # Local Docker image workflow template
 ├── .github/workflows/
 │   └── docker-publish.yaml         # Auto-build Docker image
 └── .opencode-review/               # Isolated config directory
