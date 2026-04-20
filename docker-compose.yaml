@@ -4,6 +4,11 @@
 # Before running, set environment variables:
 #   export GITEA_TOKEN=your_token
 #   export DEEPSEEK_API_KEY=your_api_key
+#
+# For local LLM (Ollama example):
+#   export MODEL=ollama/codellama        # provider-id/model-id (provider-id is arbitrary)
+#   export CUSTOM_OPENAI_URL=http://host.docker.internal:11434/v1
+#   export OPENAI_API_KEY=
 
 services:
   review:
@@ -12,29 +17,32 @@ services:
     volumes:
       # Mount current directory as workspace
       - .:/workspace:ro
-      # Optional: Mount custom config to override built-in
-      # - ./.opencode-review:/app/.opencode-review:ro
+    # Optional: Mount custom config to override built-in
+    # - ./.opencode-review:/app/.opencode-review:ro
     environment:
       # Required
       - GITEA_TOKEN=${GITEA_TOKEN}
       - GITEA_SERVER_URL=${GITEA_SERVER_URL:-https://gitea.com}
-      
+
       # LLM API Keys (at least one required)
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      
+
+      # OpenAI-compatible API (for local LLMs like Ollama, LM Studio)
+      - CUSTOM_OPENAI_URL=${CUSTOM_OPENAI_URL:-}
+
       # Configuration
       - MODEL=${MODEL:-deepseek/deepseek-chat}
       - REVIEW_LANGUAGE=${REVIEW_LANGUAGE:-auto}
       - REVIEW_STYLE=${REVIEW_STYLE:-balanced}
-      
+
       # PR Context (for testing)
       - PR_NUMBER=${PR_NUMBER:-1}
       - REPO_OWNER=${REPO_OWNER:-owner}
       - REPO_NAME=${REPO_NAME:-repo}
     working_dir: /workspace
-    
+
   # Development mode with shell access
   dev:
     build: .
@@ -44,6 +52,7 @@ services:
     environment:
       - GITEA_TOKEN=${GITEA_TOKEN}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - CUSTOM_OPENAI_URL=${CUSTOM_OPENAI_URL:-}
       - MODEL=${MODEL:-deepseek/deepseek-chat}
     entrypoint: /bin/bash
     stdin_open: true

@@ -55,6 +55,11 @@ jobs:
           # Examples: deepseek/deepseek-chat, anthropic/claude-sonnet-4-5, openai/gpt-4o
           MODEL: deepseek/deepseek-chat
           
+          # OpenAI-compatible API configuration (for local models like Ollama, LM Studio, etc.)
+          # Uncomment and set if using a local OpenAI-compatible LLM:
+          # CUSTOM_OPENAI_URL: ${{ secrets.CUSTOM_OPENAI_URL }}
+          # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          
           # Gitea/Forgejo configuration
           GITEA_TOKEN: ${{ secrets.OPENCODE_GIT_TOKEN }}
           GITEA_SERVER_URL: ${{ gitea.server_url }}

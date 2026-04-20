@@ -54,9 +54,14 @@ validate_env() {
         missing+=("GITEA_SERVER_URL or GITHUB_SERVER_URL")
     fi
 
-    # Check for at least one LLM API key
+    # Check for at least one LLM API key (supports OpenAI-compatible APIs via OPENAI_API_KEY + CUSTOM_OPENAI_URL)
     if [ -z "$DEEPSEEK_API_KEY" ] && [ -z "$ANTHROPIC_API_KEY" ] && [ -z "$OPENAI_API_KEY" ]; then
         missing+=("DEEPSEEK_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY")
+    fi
+
+    # For OpenAI-compatible APIs, require base URL
+    if [ -n "$CUSTOM_OPENAI_URL" ] && [ -z "$OPENAI_API_KEY" ]; then
+        log_warn "CUSTOM_OPENAI_URL is set but OPENAI_API_KEY is missing - using default authentication"
     fi
     
     if [ ${#missing[@]} -gt 0 ]; then
@@ -181,10 +186,78 @@ build_prompt() {
     echo "$prompt"
 }
 
+# Write opencode.json for the built-in config directory.
+# When CUSTOM_OPENAI_URL is set, a fully custom provider entry is created using
+# @ai-sdk/openai-compatible. The provider ID and model ID are derived by splitting
+# MODEL on the first '/'. Example: MODEL=mylocal/qwen3 -> provider "mylocal", model "qwen3".
+# This only rewrites the config when using the built-in /app path so that
+# user-mounted configs are left untouched.
+configure_opencode() {
+    if [ "$OPENCODE_CONFIG_DIR" != "/app/.opencode-review" ]; then
+        return 0
+    fi
+
+    local config_file="$OPENCODE_CONFIG_DIR/opencode.json"
+
+    if [ -n "$CUSTOM_OPENAI_URL" ]; then
+        local provider_id="${MODEL%%/*}"
+        local model_id="${MODEL#*/}"
+
+        log_info "Configuring custom provider '${provider_id}' model '${model_id}' (baseURL: $CUSTOM_OPENAI_URL)..."
+
+        # Include apiKey only when provided; many local servers don't require one
+        local api_key_json=""
+        if [ -n "$OPENAI_API_KEY" ]; then
+            api_key_json=",
+        \"apiKey\": \"${OPENAI_API_KEY}\""
+        fi
+
+        cat > "$config_file" <<EOF
+{
+  "\$schema": "https://opencode.ai/config.json",
+  "model": "${MODEL}",
+  "provider": {
+    "${provider_id}": {
+      "npm": "@ai-sdk/openai-compatible",
+      "models": {
+        "${model_id}": {
+          "name": "${model_id}"
+        }
+      },
+      "options": {
+        "baseURL": "${CUSTOM_OPENAI_URL}"${api_key_json}
+      }
+    }
+  },
+  "permission": {
+    "edit": "deny",
+    "bash": "deny",
+    "read": "deny"
+  }
+}
+EOF
+    else
+        cat > "$config_file" <<EOF
+{
+  "\$schema": "https://opencode.ai/config.json",
+  "model": "${MODEL}",
+  "permission": {
+    "edit": "deny",
+    "bash": "deny",
+    "read": "deny"
+  }
+}
+EOF
+    fi
+}
+
 # Print configuration summary
 print_config() {
     log_info "Configuration:"
     echo "  Model:    ${MODEL:-deepseek/deepseek-chat}"
+    if [ -n "$CUSTOM_OPENAI_URL" ]; then
+        echo "  Base URL: ${CUSTOM_OPENAI_URL}"
+    fi
     echo "  Style:    ${REVIEW_STYLE:-balanced}"
     echo "  Language: ${REVIEW_LANGUAGE:-auto}"
     echo "  Server:   ${GITEA_SERVER_URL:-${GITHUB_SERVER_URL:-}}"
@@ -208,6 +281,7 @@ main() {
     case "$command" in
         review)
             setup_config
+            configure_opencode
             infer_gitea_server_url
             normalize_repo_context
             validate_env
@@ -250,6 +324,7 @@ main() {
             echo "  DEEPSEEK_API_KEY   DeepSeek API key"
             echo "  ANTHROPIC_API_KEY  Anthropic API key"
             echo "  OPENAI_API_KEY     OpenAI API key"
+            echo "  CUSTOM_OPENAI_URL    OpenAI-compatible API base URL (e.g., http://localhost:11434/v1)"
             echo "  MODEL              AI model (default: deepseek/deepseek-chat)"
             echo "  REVIEW_LANGUAGE    auto|en|zh-CN (default: auto)"
             echo "  REVIEW_STYLE       concise|balanced|thorough|security (default: balanced)"

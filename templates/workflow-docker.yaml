@@ -47,6 +47,11 @@ jobs:
           # Examples: deepseek/deepseek-chat, anthropic/claude-sonnet-4-5, openai/gpt-4o
           MODEL: deepseek/deepseek-chat
           
+          # OpenAI-compatible API configuration (for local models like Ollama, LM Studio, etc.)
+          # Uncomment and set if using a local OpenAI-compatible LLM:
+          # CUSTOM_OPENAI_URL: ${{ secrets.CUSTOM_OPENAI_URL }}
+          # OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          
           # Review configuration
           REVIEW_LANGUAGE: auto          # auto | en | zh-CN
           # REVIEW_STYLE: balanced       # concise | balanced | thorough | security

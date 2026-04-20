@@ -14,7 +14,10 @@ LABEL org.opencontainers.image.licenses="MIT"
 RUN apk add --no-cache git curl bash
 
 # Install opencode CLI globally
-RUN bun add -g opencode-ai
+# Note: opencode-ai's postinstall script hardlinks the glibc binary as .opencode even on Alpine
+# (musl). Removing it forces the wrapper to fall through to the correct musl binary detection.
+RUN bun add -g opencode-ai && \
+    rm -f /root/.bun/install/global/node_modules/opencode-ai/bin/.opencode
 
 # Create app directory for built-in config
 WORKDIR /app
@@ -31,7 +34,8 @@ WORKDIR /workspace
 
 # Environment variables with defaults
 ENV OPENCODE_CONFIG_DIR=/app/.opencode-review \
-    MODEL=deepseek/deepseek-chat \
+    MODEL=local/my-model \
+    CUSTOM_OPENAI_URL=http://localhost:11434/v1 \
     REVIEW_LANGUAGE=auto \
     REVIEW_STYLE=balanced
 
